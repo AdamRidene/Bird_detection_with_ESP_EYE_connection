@@ -146,16 +146,18 @@ try:
                 if current_time - last_upload_time > upload_cooldown_seconds:
                     print("Cooldown Ready. Processing detection...")
                     boxes_coords = result.boxes.xyxy.cpu().numpy()
+                    classes_ids = result.boxes.cls.cpu().numpy()
                     
-                    for box in boxes_coords:
+                    for box, cls_id in zip(boxes_coords, classes_ids):
                         x_min, y_min, x_max, y_max = get_cropped_image_coords(box,original_frame.shape)
                         if x_max > x_min and y_max > y_min:
                             cropped_image = original_frame[y_min:y_max, x_min:x_max]
                             success_crop, encoded_cropped_image = cv.imencode(".jpg", cropped_image)
                             if success_crop:
+                                bird_name = result.names[int(cls_id)]
                                 print("Image rognée encodée en mémoire, prête pour l'upload.")
                                 timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-                                filename = f"bird_{timestamp}.jpg"
+                                filename = f"{bird_name}.jpg"
                                 file_bytes = encoded_cropped_image.tobytes()
                                 t = threading.Thread(
                                 target=upload_worker, 
@@ -173,4 +175,5 @@ except KeyboardInterrupt:
 finally:
     print("Releasing resources...")
     cap.release()
+
     cv.destroyAllWindows()
